@@ -1085,8 +1085,23 @@ struct ReadyUrl {
     host_header: String,
 }
 
+fn is_loopback_ready_host(host: &str) -> bool {
+    let lower = host.to_ascii_lowercase();
+    if lower == "localhost" || lower == "localhost." {
+        return true;
+    }
+    host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
 fn parse_ready_url(url: &str) -> Result<ReadyUrl, Fault> {
     let text = url.trim();
+    if text.bytes().any(|b| b < 0x20 || b == 0x7f) {
+        return Err(Fault::usage(
+            "bad-ready-url",
+            format!("the ready URL `{url}` contains control characters"),
+        )
+        .hint("write a single-line loopback URL like http://127.0.0.1:8000/health"));
+    }
     let lower = text.to_ascii_lowercase();
     if !lower.starts_with("http://") {
         let fault = if lower.starts_with("https://") {
@@ -1131,6 +1146,13 @@ fn parse_ready_url(url: &str) -> Result<ReadyUrl, Fault> {
     if host.is_empty() {
         return Err(bad());
     }
+    if !is_loopback_ready_host(&host) {
+        return Err(Fault::usage(
+            "ready-url-not-loopback",
+            format!("the ready URL `{url}` targets non-loopback host `{host}`"),
+        )
+        .hint("use a loopback address such as http://127.0.0.1:8000/health or http://localhost:8000/health"));
+    }
     let shown = if host.contains(':') { format!("[{host}]") } else { host.clone() };
     let host_header = if port == 80 { shown } else { format!("{shown}:{port}") };
     Ok(ReadyUrl { host, port, path, host_header })
@@ -1140,6 +1162,9 @@ fn parse_ready_url(url: &str) -> Result<ReadyUrl, Fault> {
 fn answers(url: &ReadyUrl) -> bool {
     let Ok(addrs) = (url.host.as_str(), url.port).to_socket_addrs() else { return false };
     for addr in addrs {
+        if !addr.ip().is_loopback() {
+            continue;
+        }
         let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_secs(1)) else { continue };
         let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
         let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));

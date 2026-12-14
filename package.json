@@ -44,6 +44,7 @@
     "skills",
     ".codex-plugin",
     ".claude-plugin",
+    ".agents",
     ".mcp.json",
     "examples",
     "fast-anything.cmd",

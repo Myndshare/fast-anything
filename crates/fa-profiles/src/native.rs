@@ -7,6 +7,8 @@
 //! Verifying then needs no interpreter at all: fast-anything loads the port itself and replays
 //! the file, in a child process so a crashing port can't take it down.
 
+#![allow(unsafe_code)] // Audited FFI loading and invocation via libloading in replay().
+
 use crate::backend::{self, Lang};
 use crate::hotspot::Hotspot;
 use crate::state::{Ctx, Failure, Micro, Port, Verify};

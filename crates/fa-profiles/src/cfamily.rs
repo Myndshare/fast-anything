@@ -3190,6 +3190,7 @@ mod tests {
     mod typed_glue {
         const FLOATS: [&str; 4] = crate::native::FLOATS;
         include!("native/wire.rs");
+        #[allow(unsafe_code)] // Audited C-ABI typed value marshaling compiled only for C-port glue tests.
         mod typed {
             include!("cfamily/typed.rs");
         }
@@ -3198,6 +3199,7 @@ mod tests {
         use typed::*;
 
         #[test]
+        #[allow(unsafe_code)]
         fn c_values_convert_like_json_and_results_take_one_number_or_bool() {
             assert_eq!(typed_arg::<i8, _>(0, 100i64.into_deserializer()), Ok(100));
             assert!(typed_arg::<i8, _>(1, 300i64.into_deserializer()).unwrap_err().starts_with("argument 2: "));

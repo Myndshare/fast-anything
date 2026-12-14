@@ -96,9 +96,20 @@ export class Engine {
     }
     if (command === 'doctor' || command === 'languages') {
       const info = tools(true);
-      info.worker = existsSync(bin)
-        ? (await worker<{ version: string }>({ op: 'version' }, this.progress, this.signal)).version
-        : null;
+      if (existsSync(bin)) {
+        const meta = await worker<{ version: string; protocol?: number }>(
+          { op: 'version' },
+          this.progress,
+          this.signal,
+        );
+        if (meta.protocol !== undefined && meta.protocol !== 2)
+          throw new Error(
+            'Unsupported fa-worker protocol ' + meta.protocol + ' (expected 2). Rebuild or reinstall fast-anything.',
+          );
+        info.worker = meta.version;
+      } else {
+        info.worker = null;
+      }
       info.profiler = existsSync(
         join(bin, '..', 'fa-profiler' + (process.platform === 'win32' ? '.exe' : '')),
       )
@@ -153,7 +164,8 @@ export class Engine {
     }
     // Session metadata is replaced atomically. A person can inspect the last
     // saved measurement while an agent is verifying a separate trial.
-    const readOnly = command === 'status' || command === 'context' || (command === 'plan' && !o.agent);
+    const readOnly =
+      command === 'status' || command === 'context' || command === 'diff' || (command === 'plan' && !o.agent);
     const perform = async (): Promise<View> => {
       if (o.whole && o.profileCommand) throw new Error('Choose --whole or --profile-command');
       if (o.target && o.mode === 'native') throw new Error('--target cannot be combined with --native');

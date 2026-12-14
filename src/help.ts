@@ -168,6 +168,7 @@ export function helpData(topic?: string) {
         0: 'success',
         1: 'input or runtime error',
         3: 'no verified winner or more evidence needed',
+        130: 'cancelled by signal',
       },
     };
   if (!Object.hasOwn(topics, name))
