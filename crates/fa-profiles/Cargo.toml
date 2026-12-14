@@ -24,5 +24,7 @@ tree-sitter-swift = "0.7.4"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 
-# 1.x code keeps its own style; the workspace lints are for v2 crates.
-[lints]
+# 1.x code keeps its own clippy style, but enforce unsafe_code = "deny" across the crate
+# with explicit module-level opt-ins only on audited FFI/OS modules.
+[lints.rust]
+unsafe_code = "deny"

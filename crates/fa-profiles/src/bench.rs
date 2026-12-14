@@ -1,6 +1,8 @@
 //! Times the whole app in rounds of original, original again (an A/A control) and Rust, rotated so
 //! drift hits every side equally. Wall time decides; CPU time shows what the ports cost in cores.
 
+#![allow(unsafe_code)] // Audited OS process CPU accounting via libc::getrusage / Win32 Job Objects.
+
 use crate::backend::Lang;
 use crate::python::DISABLE_ENV;
 use crate::state::Ctx;

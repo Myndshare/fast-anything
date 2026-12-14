@@ -615,8 +615,9 @@ fn ready_urls_are_read_by_hand() {
     let url = parse_ready_url("HTTP://user@localhost:8080/health?x=1#frag").unwrap();
     assert_eq!((url.host.as_str(), url.port, url.path.as_str()), ("localhost", 8080, "/health?x=1"));
     assert_eq!(url.host_header, "localhost:8080");
-    let url = parse_ready_url("http://example.test").unwrap();
-    assert_eq!((url.port, url.path.as_str(), url.host_header.as_str()), (80, "/", "example.test"));
+    let url = parse_ready_url("http://localhost").unwrap();
+    assert_eq!((url.port, url.path.as_str(), url.host_header.as_str()), (80, "/", "localhost"));
+    assert_eq!(parse_ready_url("http://example.test").unwrap_err().code, "ready-url-not-loopback");
     let url = parse_ready_url("http://[::1]:9000?ping").unwrap();
     assert_eq!(
         (url.host.as_str(), url.port, url.path.as_str(), url.host_header.as_str()),
@@ -1105,4 +1106,33 @@ fn a_project_inside_a_bigger_repository_is_put_back_below_its_own_folder() {
         "origxx",
         "what is outside the project folder is not the project's to restore"
     );
+}
+
+#[test]
+fn ready_url_enforces_loopback_hosts_and_rejects_control_characters() {
+    for ok in [
+        "http://127.0.0.1:8000/health",
+        "http://127.0.0.2:9000/ready?ok=1",
+        "http://localhost:8080/",
+        "http://[::1]:8000/status",
+    ] {
+        assert!(parse_ready_url(ok).is_ok(), "expected loopback ready URL to pass: {ok}");
+    }
+    for non_loopback in [
+        "http://169.254.169.254/latest/meta-data/",
+        "http://example.com/health",
+        "http://10.0.0.1:8080/ready",
+        "http://[fe80::1]:8000/health",
+    ] {
+        let err = parse_ready_url(non_loopback).unwrap_err();
+        assert_eq!(err.code, "ready-url-not-loopback", "unexpected fault for {non_loopback}: {err:?}");
+    }
+    for injected in [
+        "http://127.0.0.1:8000/health\r\nX-Injected: 1",
+        "http://127.0.0.1:8000/health\nHost: evil.invalid",
+        "http://127.0.0.1:8000/health\0",
+    ] {
+        let err = parse_ready_url(injected).unwrap_err();
+        assert_eq!(err.code, "bad-ready-url", "expected control-char rejection for {injected:?}: {err:?}");
+    }
 }

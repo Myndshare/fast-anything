@@ -6,7 +6,13 @@ import { Engine } from './engine.js';
 import { problem } from './problems.js';
 import { compact, forProject } from './guidance.js';
 
-export async function serve(root: string) {
+export interface ServeOptions {
+  /** Omit destructive working-tree mutation tools (`fast_apply`, `fast_undo`) for governed repositories. */
+  readOnly?: boolean;
+}
+
+export async function serve(root: string, opts: ServeOptions = {}) {
+  const readOnly = opts.readOnly ?? process.env.FAST_ANYTHING_MCP_READ_ONLY === '1';
   const server = new McpServer({ name: 'fast-anything', version });
   const brief = z
     .boolean()
@@ -140,12 +146,14 @@ export async function serve(root: string) {
   add('status', 'Resume a session and inspect measured findings and proof status.', resume, true);
   add('diff', 'Preview the trial patch. Defaults to the winner.', trial, true);
   add('report', 'Write a self-contained HTML and Markdown comparison report.', resume);
-  add('apply', 'Apply the verified winner to this project when requested. Checks for drift.', {
-    session: s.session.unwrap(),
-    attempt: s.attempt,
-  });
-  add('undo', 'Reverse a previous application after checking local file contents.', {
-    session: s.session.unwrap(),
-  });
+  if (!readOnly) {
+    add('apply', 'Apply the verified winner to this project when requested. Checks for drift.', {
+      session: s.session.unwrap(),
+      attempt: s.attempt,
+    });
+    add('undo', 'Reverse a previous application after checking local file contents.', {
+      session: s.session.unwrap(),
+    });
+  }
   await server.connect(new StdioServerTransport());
 }

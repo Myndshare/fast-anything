@@ -48,6 +48,7 @@ const booleans = [
   'bundle',
   'whole',
   'no-infer',
+  'read-only',
   'json',
   'compact',
   'details',
@@ -98,8 +99,17 @@ function parse() {
   const name = positionals[0] ?? (argv?.length || f.script || f.workspace ? 'go' : undefined);
   if (f.config !== undefined && name !== 'mcp')
     throw new Error('Use --config with fast-anything mcp only.');
+  if (f['read-only'] && name !== 'mcp')
+    throw new Error('Use --read-only with fast-anything mcp only.');
   delete input.config;
-  return { name, root: resolve(String(f.cwd ?? '.')), input: input as Options, config: f.config };
+  delete input['read-only'];
+  return {
+    name,
+    root: resolve(String(f.cwd ?? '.')),
+    input: input as Options,
+    config: f.config,
+    readOnly: Boolean(f['read-only']) || process.env.FAST_ANYTHING_MCP_READ_ONLY === '1',
+  };
 }
 async function invoke(engine: Engine, cmd: Command, o: Options) {
   const indicator = json ? undefined : spinner();
@@ -131,11 +141,11 @@ async function main() {
   if (p.name === 'mcp') {
     if (p.config !== undefined) {
       const { connection } = await import('./connection.js');
-      console.log(connection(p.root, String(p.config)));
+      console.log(connection(p.root, String(p.config), p.readOnly));
       return;
     }
     const { serve } = await import('./mcp.js');
-    await serve(p.root);
+    await serve(p.root, { readOnly: p.readOnly });
     return;
   }
   if (!p.name && (!process.stdin.isTTY || !process.stdout.isTTY || json)) {
